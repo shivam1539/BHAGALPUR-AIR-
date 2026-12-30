@@ -54,23 +54,43 @@ def predict():
     return now, tomorrow, daily["pm2_5"].tail(30)
 
 
-st.title("Bhagalpur Air")
-st.write("Tomorrow's PM2.5 level, predicted with machine learning.")
+st.set_page_config(page_title="Bhagalpur Air", page_icon="🌤️")
+
+# India's daily PM2.5 bands: limit, label, card colour, advice
+BANDS = [
+    (30, "Good", "#1b7f3b", "Great day to be outdoors."),
+    (60, "Satisfactory", "#4d7c0f", "Fine for most people."),
+    (90, "Moderately polluted", "#a16207", "Sensitive people should limit long outdoor activity."),
+    (120, "Poor", "#c2410c", "Consider a mask and shorter outdoor exercise."),
+    (250, "Very poor", "#b91c1c", "Wear a mask and avoid outdoor exercise."),
+    (float("inf"), "Severe", "#7f1d1d", "Stay indoors as much as you can."),
+]
+
+
+def card(title, value):
+    _, label, colour, advice = next(b for b in BANDS if round(value) <= b[0])
+    return f"""<div style="background:{colour};color:white;border-radius:16px;padding:20px;margin-bottom:12px">
+<div style="font-size:15px">{title}</div>
+<div style="font-size:52px;font-weight:700">{round(value)} <span style="font-size:16px">µg/m³</span></div>
+<div style="font-size:20px;font-weight:600">{label}</div>
+<div style="font-size:14px">{advice}</div></div>"""
+
+
+st.title("🌤️ Bhagalpur Air")
+st.write("Tomorrow's air quality, predicted with machine learning.")
 
 with st.spinner("Getting data and training the model..."):
     now, tomorrow, history = predict()
 
 left, right = st.columns(2)
-left.metric("Today (µg/m³)", round(now))
-right.metric("Tomorrow, predicted (µg/m³)", round(tomorrow))
+left.markdown(card("Today", now), unsafe_allow_html=True)
+right.markdown(card("Tomorrow (predicted)", tomorrow), unsafe_allow_html=True)
 
-# India's daily PM2.5 bands
-for limit, label in [(30, "Good"), (60, "Satisfactory"), (90, "Moderately polluted"),
-                     (120, "Poor"), (250, "Very poor"), (float("inf"), "Severe")]:
-    if round(tomorrow) <= limit:
-        st.subheader(f"Tomorrow looks: {label}")
-        break
+st.subheader("📈 Last 30 days")
+st.area_chart(history.rename("PM2.5"), color="#0ea5e9")
 
-st.write("Last 30 days")
-st.line_chart(history)
+with st.expander("How does it work?"):
+    st.write("A Random Forest model uses recent pollution, the month and tomorrow's weather "
+             "to predict how much PM2.5 will change.")
+
 st.caption("Data: Open-Meteo. Values are model estimates, not readings from a local sensor.")
